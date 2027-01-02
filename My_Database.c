@@ -41,9 +41,8 @@ typedef enum
   STATEMENT_SELECT
 } StatementType;
 
-#define COLUMN_EMAIL_SIZE 255
 #define COLUMN_USERNAME_SIZE 32
-
+#define COLUMN_EMAIL_SIZE 255
 
 typedef struct
 {
@@ -93,6 +92,11 @@ typedef struct
   uint32_t row_num;
   bool end_of_table; // Indicates a position one past the last element
 } Cursor;
+
+
+
+
+
 
 /*
  * Common Node Header Layout
@@ -164,10 +168,6 @@ void print_leaf_node(void* node) {
 
 
 
-
-
-
-
 void
 print_row (Row *row)
 {
@@ -203,11 +203,11 @@ get_page (Pager *pager, uint32_t page_num)
 
   if (pager->pages[page_num] == NULL)
     {
-      // Cache miss. Allocate memory and load from file.
+      // allocate more memory from file in case of a cache miss 
       void *page = malloc (PAGE_SIZE);
       uint32_t num_pages = pager->file_length / PAGE_SIZE;
 
-      // We might save a partial page at the end of the file
+      // in case I need to save a partial page at the end of the file
       if (pager->file_length % PAGE_SIZE)
         {
           num_pages += 1;
@@ -274,9 +274,6 @@ cursor_advance (Cursor *cursor)
     }
 }
 
-// Table* new_table() {
-// Table* table = (Table*)malloc(sizeof(Table));
-// table->num_rows = 0;
 Pager *
 pager_open (const char *filename)
 {
@@ -301,18 +298,11 @@ pager_open (const char *filename)
 
   for (uint32_t i = 0; i < TABLE_MAX_PAGES; i++)
     {
-      //	table->pages[i] = NULL;
       pager->pages[i] = NULL;
     }
-  // return table;
   return pager;
 }
 
-// void free_table(Table* table) {
-//	for (int i = 0; table->pages[i]; i++){
-//		free(table->pages[i]);
-//	}
-//	free(table);
 Table *
 db_open (const char *filename)
 {
@@ -448,10 +438,9 @@ db_close (Table *table)
 MetaCommandResult
 do_meta_command (InputBuffer *input_buffer, Table *table)
 {
-  if (strcmp (input_buffer->buffer, ".exit") == 0)
+  if ((strcmp (input_buffer->buffer, ".exit") == 0) || (strcmp (input_buffer->buffer, ".bye") ==0))
     {
       close_input_buffer (input_buffer);
-      //		free_table(table);
       db_close (table);
       exit (EXIT_SUCCESS);
     }
@@ -459,6 +448,8 @@ do_meta_command (InputBuffer *input_buffer, Table *table)
     {
       return META_COMMAND_UNRECOGNIZED_COMMAND;
     }
+  // added below return statemet to avoid possible gcc warning about 'control reaches end of non-void function
+  return EXECUTE_SUCCESS;
 }
 
 PrepareResult
@@ -495,22 +486,14 @@ prepare_insert (InputBuffer *input_buffer, Statement *statement)
   return PREPARE_SUCCESS;
 }
 
+
+
 PrepareResult
 prepare_statement (InputBuffer *input_buffer, Statement *statement)
 {
   if (strncmp (input_buffer->buffer, "insert", 6) == 0)
     {
       return prepare_insert (input_buffer, statement);
-      // statement->type = STATEMENT_INSERT;
-      // int args_assigned = sscanf(
-      //		input_buffer->buffer, "insert %d %s %s",
-      //		&(statement->row_to_insert.id),
-      //		statement->row_to_insert.username,
-      // statement->row_to_insert.email); 		if (args_assigned < 3){
-      // return PREPARE_SYNTAX_ERROR;
-      //		}
-
-      // return PREPARE_SUCCESS;
     }
   if (strcmp (input_buffer->buffer, "select") == 0)
     {
@@ -519,6 +502,7 @@ prepare_statement (InputBuffer *input_buffer, Statement *statement)
     }
   return PREPARE_UNRECOGNIZED_STATEMENT;
 }
+
 
 ExecuteResult
 execute_insert (Statement *statement, Table *table)
@@ -543,11 +527,6 @@ execute_select (Statement *statement, Table *table)
 {
   Cursor *cursor = table_start (table);
   Row row;
-  // for (uint32_t i = 0; i < table->num_rows; i++)
-  // {
-  //  deserialize_row (row_slot (table, i), &row);
-  // print_row (&row);
-  //}
 
   while (!(cursor->end_of_table))
     {
@@ -571,9 +550,10 @@ execute_statement (Statement *statement, Table *table)
     case (STATEMENT_SELECT):
       return execute_select (statement, table);
     }
+  // added below return to avoid potention gcc warning about control reaches end of non-void function
+  return EXECUTE_SUCCESS;
 }
 
-//////
 /*
 #define ORDER 4 //max num of children for internal nodes
 
@@ -617,7 +597,6 @@ Node* create_node(bool is_leaf) {
 int
 main (int argc, char *argv[])
 {
-  // Table* table = new_table();
   if (argc < 2)
     {
       printf ("Must supply a database filename.\n");
@@ -648,8 +627,6 @@ main (int argc, char *argv[])
         {
         case (PREPARE_SUCCESS):
           break;
-          // hunter:may not need this prepare_negative_id like this in finished
-          // database. This is dependent on what datatype they use
         case (PREPARE_NEGATIVE_ID):
           printf ("ID must be positive.\n");
           continue;
@@ -675,4 +652,5 @@ main (int argc, char *argv[])
           break;
         }
     }
+  return 0;
 }
