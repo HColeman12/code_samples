@@ -1,0 +1,158 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type vehicle struct {
+	ID       string `json:"id"`
+	Make     string `json:"make"`
+	Model    string `json:"model"`
+	Type     string `json:"type"`
+	Year     string `json:"year"`
+	Quantity int    `json:"quantity"`
+}
+
+var vehicles = []vehicle{
+	{
+		ID:       "100",
+		Make:     "Honda",
+		Model:    "Civic",
+		Type:     "car",
+		Year:     "2024",
+		Quantity: 7,
+	},
+	{
+		ID:       "125",
+		Make:     "Toyota",
+		Model:    "Corolla",
+		Type:     "car",
+		Year:     "2023",
+		Quantity: 6,
+	},
+	{
+		ID:       "800",
+		Make:     "Yamaha",
+		Model:    "MT-07",
+		Type:     "motorcycle",
+		Year:     "2024",
+		Quantity: 1,
+	},
+	{
+		ID:       "200",
+		Make:     "Ford",
+		Model:    "Transit",
+		Type:     "van",
+		Year:     "2022",
+		Quantity: 5,
+	},
+	{
+		ID:       "555",
+		Make:     "Volvo",
+		Model:    "FH",
+		Type:     "truck",
+		Year:     "2020",
+		Quantity: 3,
+	},
+	{
+		ID:       "750",
+		Make:     "Mercedes-Benz",
+		Model:    "Citaro",
+		Type:     "bus",
+		Year:     "2017",
+		Quantity: 1,
+	},
+}
+
+func getVehicle(c *gin.Context) {
+	c.IndentedJSON(http.StatusOK, vehicles)
+}
+
+func createVehicle(c *gin.Context) {
+	var newVehicle vehicle
+
+	if err := c.BindJSON(&newVehicle); err != nil {
+		return
+	}
+
+	vehicles = append(vehicles, newVehicle)
+	c.IndentedJSON(http.StatusCreated, newVehicle)
+}
+
+func vehicleById(c *gin.Context) {
+	id := c.Param("id")
+	vehicle, err := getVehicleById(id)
+
+	if err != nil {
+		c.IndentedJSON(http.StatusNotFound, gin.H{"message": "Vehicle not found."})
+		return
+	}
+
+	c.IndentedJSON(http.StatusOK, vehicle)
+}
+
+func rentVehicle(c *gin.Context) {
+	id, ok := c.GetQuery("id")
+
+	if !ok {
+		c.IndentedJSON(http.StatusBadRequest, gin.H{"message": "ID query parameter missing."})
+		return
+	}
+
+	vehicle, err := getVehicleById(id)
+
+	if err != nil {
+		c.IndentedJSON(http.StatusNotFound, gin.H{"message": "Vehicle not found."})
+		return
+	}
+
+	if vehicle.Quantity <= 0 {
+		c.IndentedJSON(http.StatusBadRequest, gin.H{"message": "Vehicle not available."})
+		return
+	}
+
+	vehicle.Quantity -= 1
+	c.IndentedJSON(http.StatusOK, vehicle)
+}
+
+func returnVehicle(c *gin.Context) {
+	id, ok := c.GetQuery("id")
+
+	if !ok {
+		c.IndentedJSON(http.StatusBadRequest, gin.H{"message": "Missing id query parameter."})
+		return
+	}
+
+	vehicle, err := getVehicleById(id)
+
+	if err != nil {
+		c.IndentedJSON(http.StatusNotFound, gin.H{"message": "Vehicle not found."})
+		return
+	}
+
+	vehicle.Quantity += 1
+	c.IndentedJSON(http.StatusOK, vehicle)
+}
+
+func getVehicleById(id string) (*vehicle, error) {
+	for i, b := range vehicles {
+		if b.ID == id {
+			return &vehicles[i], nil
+		}
+	}
+
+	return nil, errors.New("Vehicle not found")
+}
+
+func main() {
+	router := gin.Default()
+	router.GET("/vehicles", getVehicle)
+	router.GET("/vehicles/:id", vehicleById)
+	router.POST("/vehicles", createVehicle)
+	router.PATCH("/rent", rentVehicle)
+	router.PATCH("/return", returnVehicle)
+	router.Run("localhost:8080")
+}
